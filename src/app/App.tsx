@@ -1517,25 +1517,20 @@ function PricingCard({ plan }: { plan: typeof plans[number] }) {
 function Pricing() {
   const popularIndex = Math.max(0, plans.findIndex(p=>p.popular));
   const [activePlan, setActivePlan] = useState(popularIndex);
-  const trackRef = useCenterSnapScroll(plans[activePlan]?.name ?? plans[0].name);
-  const userScrolled = useRef(false);
+  const [visible, setVisible] = useState(true);
 
-  // Detect which card is centered as the user swipes, so the dots / peek stay in sync.
-  // Guarded so it only reacts to real user scroll gestures, not the
-  // programmatic centering scroll fired on mount by useCenterSnapScroll.
-  function handleScroll() {
-    if (!userScrolled.current) return;
-    const track = trackRef.current;
-    if (!track) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let closest = 0, closestDist = Infinity;
-    Array.from(track.children).forEach((child, i) => {
-      const el = child as HTMLElement;
-      const elCenter = el.offsetLeft + el.clientWidth / 2;
-      const dist = Math.abs(elCenter - center);
-      if (dist < closestDist) { closestDist = dist; closest = i; }
-    });
-    setActivePlan(closest);
+  useEffect(() => {
+    setVisible(false);
+    const swap = window.setTimeout(() => setVisible(true), 180);
+    return () => window.clearTimeout(swap);
+  }, [activePlan]);
+
+  function goPrev() {
+    setActivePlan(p => (p - 1 + plans.length) % plans.length);
+  }
+
+  function goNext() {
+    setActivePlan(p => (p + 1) % plans.length);
   }
 
   return (
@@ -1547,31 +1542,40 @@ function Pricing() {
         <div className="text-center mb-4"><SectionHeading>पैकेज</SectionHeading></div>
         <ConstellationDivider />
 
-        {/* Mobile / tablet: centered snap-carousel, popular plan opens centered by default */}
+        {/* Mobile / tablet: single centered card with arrows */}
         <div className="lg:hidden mt-12 -mx-6 px-6">
-          <div
-            ref={trackRef}
-            onScroll={handleScroll}
-            onTouchStart={()=>{ userScrolled.current = true; }}
-            onWheel={()=>{ userScrolled.current = true; }}
-            className="flex items-stretch gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar pb-2"
-            style={{ scrollPaddingLeft: "9%", scrollPaddingRight: "9%" }}
-          >
-            {/* spacer sized to center the first/last card fully in view */}
-            <div className="flex-shrink-0" style={{ width: "9vw" }} aria-hidden />
-            {plans.map((plan,i) => (
-              <div key={plan.name} data-rail-key={plan.name}
-                className="flex-shrink-0 snap-center w-[82vw] sm:w-[380px] transition-all duration-300"
-                style={{ opacity: activePlan===i ? 1 : 0.55, transform: activePlan===i ? "scale(1)" : "scale(0.92)" }}>
-                <PricingCard plan={plan} />
-              </div>
-            ))}
-            <div className="flex-shrink-0" style={{ width: "9vw" }} aria-hidden />
+          <div className="flex items-center justify-center gap-4">
+            <button onClick={goPrev} aria-label="पिछला पैकेज"
+              className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-colors"
+              style={{ border:"1px solid rgba(185,174,240,0.35)", color:C.lavender, background:"rgba(108,79,224,0.12)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M15 6 L9 12 L15 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+
+            <div
+              className="flex-shrink-0 transition-all duration-300"
+              style={{
+                width: "min(82vw, 380px)",
+                opacity: visible ? 1 : 0,
+                transform: visible ? "translateY(0) scale(1)" : "translateY(10px) scale(0.96)",
+              }}
+            >
+              <PricingCard plan={plans[activePlan]} />
+            </div>
+
+            <button onClick={goNext} aria-label="अगला पैकेज"
+              className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-colors"
+              style={{ border:"1px solid rgba(185,174,240,0.35)", color:C.lavender, background:"rgba(108,79,224,0.12)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M9 6 L15 12 L9 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           </div>
           {/* dots */}
           <div className="flex justify-center gap-2 mt-6">
             {plans.map((plan,i)=>(
-              <button key={plan.name} aria-label={plan.name} onClick={()=>{ userScrolled.current = true; setActivePlan(i); }}
+              <button key={plan.name} aria-label={plan.name} onClick={()=>setActivePlan(i)}
                 className="rounded-full transition-all duration-300"
                 style={{
                   width: activePlan===i ? "20px" : "6px", height:"6px",
